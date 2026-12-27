@@ -113,6 +113,15 @@ that was deployed. The unit tests train a synthetic model and score events in pr
 uv run pytest tests/test_scoring.py
 ```
 
+## Offline comparison
+
+```bash
+uv run python -m fraud_risk.offline.compare
+```
+
+This prints that the Athena comparison was not run. Do not treat a local file size as bytes
+scanned.
+
 ## Terraform
 
 From `infra/terraform`:
