@@ -1,0 +1,41 @@
+[project]
+name = "fraud-risk-platform"
+version = "0.1.0"
+description = "Real-time fraud and risk decisioning. Milestone 1 loads the ULB credit-card dataset, profiles it, and replays a seeded event stream."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.7,<3",
+    "pandas>=2.2",
+]
+
+[project.scripts]
+fraud-risk-download = "fraud_risk.download:main"
+fraud-risk-profile = "fraud_risk.dataset:main"
+fraud-risk-generate = "fraud_risk.generate:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fraud_risk"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes, I: import sorting, UP: modern syntax, B: likely bugs, SIM: simplifications
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

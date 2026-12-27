@@ -1,0 +1,42 @@
+# Downloaded dataset. It is large, separately licensed, and re-downloadable.
+data/
+
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local secrets. AWS keys and Kaggle tokens belong here, never in git.
+.env
+
+# Terraform local state and provider binaries. The dependency lock file
+# (.terraform.lock.hcl) is committed on purpose.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.tfvars
+*.tfvars.json
+
+# Editor and OS noise
+.idea/
+.vscode/
+.DS_Store
