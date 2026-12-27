@@ -1,6 +1,10 @@
 # Downloaded dataset. It is large, separately licensed, and re-downloadable.
 data/
 
+# Trained models and model cards from a local run. Metrics belong to the file
+# that was trained, and the real dataset is not in git.
+artifacts/
+
 # Virtual environments
 .venv/
 venv/

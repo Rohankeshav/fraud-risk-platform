@@ -94,6 +94,16 @@ available when this milestone was written, so the image was not built:
 docker build -f lambdas/Dockerfile -t p9-ingest .
 ```
 
+## Train the offline model
+
+Training needs `data/creditcard.csv`. The command writes `artifacts/`, which is git-ignored.
+Metrics in the model card describe that file. They were not computed for the ULB dataset in
+the environment that added this command.
+
+```bash
+uv run fraud-risk-train
+```
+
 ## Terraform
 
 From `infra/terraform`:
