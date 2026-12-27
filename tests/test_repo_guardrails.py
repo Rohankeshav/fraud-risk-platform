@@ -37,6 +37,14 @@ def test_budget_configuration_matches_the_milestone_rules() -> None:
     assert "high_alert_usd = 20" in locals_text
 
 
+def test_ingest_tables_use_provisioned_capacity() -> None:
+    ingest = (TERRAFORM / "ingest.tf").read_text(encoding="utf-8")
+    assert ingest.count('billing_mode = "PROVISIONED"') == 2
+    assert "PAY_PER_REQUEST" not in ingest
+    assert 'route_key = "POST /events"' in ingest
+    assert "aws_sqs_queue" in ingest
+
+
 def test_terraform_does_not_declare_forbidden_resources() -> None:
     combined = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(TERRAFORM.glob("*.tf"))
