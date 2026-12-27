@@ -1,1 +1,193 @@
 # fraud-risk-platform
+
+Card transactions are scored for fraud risk, per tenant, and every decision is stored with the
+reasons behind it. This repository is the start of that system: milestone 1 only. It loads a
+public fraud dataset, checks how rare fraud is and what range each feature takes, and replays
+the rows as a seeded event stream with synthetic tenant ids and stable event ids. An AWS budget
+and a `project=p9` tag live in Terraform so later resources cannot be created without a spend
+alert in the same configuration.
+
+This is a portfolio project. It is not a production fraud system, and it has no real customers.
+Tenant ids, injected retries, and injected drift are synthetic.
+
+**Nothing in this milestone was deployed to AWS.** The environment used to open this pull
+request had no AWS credentials. `terraform validate` succeeded. `terraform plan` stopped with
+`No valid credential sources found`. No state file was written and `terraform apply` was not
+run.
+
+**The Kaggle file was not downloaded here.** There were no Kaggle credentials. The loader,
+profile, and generator were run on a four-row synthetic fixture. They read
+`data/creditcard.csv` once that file is in place.
+
+## Quick start
+
+```bash
+uv sync --all-groups
+uv run pytest && uv run ruff check .
+
+# Works with no dataset and no cloud account:
+uv run fraud-risk-profile --data tests/fixtures/creditcard_tiny.csv
+uv run fraud-risk-generate --data tests/fixtures/creditcard_tiny.csv --limit 4
+
+# Real file, after you download it (see docs/USAGE.md):
+uv run fraud-risk-download
+uv run fraud-risk-profile
+```
+
+Commands, including Terraform, are in [docs/USAGE.md](docs/USAGE.md). Every file and the
+trade-offs behind it are in [docs/WALKTHROUGH_M1.md](docs/WALKTHROUGH_M1.md).
+
+## How milestone 1 fits together
+
+```mermaid
+flowchart LR
+    K["Kaggle creditcard.csv<br/>git-ignored"] --> D["data/creditcard.csv"]
+    D --> P["profile<br/>class balance and feature ranges"]
+    D --> G["generator<br/>time order"]
+    G --> E["NDJSON events<br/>tenant_id + event_id"]
+    T["Terraform"] --> B["monthly budget<br/>alerts above 5 USD and 20 USD<br/>tag project=p9"]
+```
+
+1. **One schema for a row and for an event.** `TransactionRow` is a dataset row.
+   `StreamEvent` is that row plus a tenant, an event id, and flags for a retry or a feature
+   shift. `class_label` is the historical label. It is not a model feature. Scoring does not
+   exist yet.
+2. **The profile describes the file; the stream refuses a broken row.** Missing amounts show
+   up in the profile. The generator will not drop them quietly, because a later metric would
+   then depend on an invisible filter.
+3. **The stream is deterministic.** Rows are sorted by `Time`, then by their original row
+   number. The event id is a UUID5 of that row number, so a retry reuses it. The tenant is
+   `source_row % number of tenants`. The seed chooses which rows are retried and nothing else.
+4. **The only AWS resource declared is a budget.** It alerts when account spend, with
+   promotional credits excluded, goes above 5 USD and above 20 USD. Every taggable resource
+   inherits `project=p9`. The budget was not created in AWS from this environment.
+
+## What was checked here
+
+| Check | Result in this environment |
+|---|---|
+| `uv run pytest` | 53 passed |
+| `uv run ruff check .` | passed |
+| `terraform validate` | passed, AWS provider 5.100.0, Terraform 1.10.5 |
+| `terraform plan` / `apply` | not applied; plan failed with no credentials; no state file |
+| Kaggle download | not run; `fraud-risk-download` exited 2 because no credentials were set |
+| Profile of the real 284,807-row file | not computed; the command above profiles the synthetic fixture |
+
+The dataset authors report 284,807 transactions and 492 frauds (0.172%). That figure is theirs.
+`fraud-risk-profile` recomputes it from `data/creditcard.csv` when you have the file. Do not
+quote 0.172% as a number this repository measured until you have run the profile.
+
+## Tech stack in this milestone
+
+Python 3.12 · uv · Pydantic v2 · pandas · pytest · ruff · Terraform (AWS provider 5.x)
+
+Later milestones add the services in the roadmap below. They are not in this tree. In
+particular there is no API, no queue, no model, no boto3 client, and no Parquet writer yet.
+boto3 and pyarrow are left out until the code that calls them exists.
+
+## Milestones
+
+| | Scope | Walkthrough |
+|---|---|---|
+| M1 | Skeleton, dataset download and license, class imbalance and feature ranges, seeded event stream, AWS budget and tags | [M1](docs/WALKTHROUGH_M1.md) |
+| M2 | HTTP API, validation, tenant auth, idempotency, SQS and a dead-letter queue, raw events as partitioned Parquet on S3 | not started |
+| M3 | Time-based train/test split, rules baseline, logistic regression and a tree model, precision, recall, PR-AUC, model card | not started |
+| M4 | Online scoring in Lambda, same features as training, decision stored in DynamoDB, read API, latency | not started |
+| M5 | Glue crawler, Athena, Step Functions, EventBridge schedule, partition and Parquet comparison | not started |
+| M6 | Per-tenant rules, drift check, CloudWatch, X-Ray, SNS. Bedrock explanations only if added, and only for flagged events | not started |
+| M7 | GitHub Actions lint, tests, and OIDC deploy; load test; measured cost | not started |
+| M8 | Dashboard, architecture diagram, results table of measured numbers, teardown notes, interview prep | not started |
+
+## Layout
+
+```
+src/fraud_risk/schema.py          TransactionRow, StreamEvent, profile models
+src/fraud_risk/dataset.py         CSV loader, class balance, feature ranges
+src/fraud_risk/download.py        Kaggle download; credentials stay out of git
+src/fraud_risk/generate.py        Seeded time-ordered event stream
+infra/terraform/                  Budget, default tags, nothing else
+tests/fixtures/creditcard_tiny.csv   Four synthetic rows, not a slice of the Kaggle file
+docs/USAGE.md                     Commands
+docs/WALKTHROUGH_M1.md            Every file, alternatives, interview questions
+```
+
+## Data and license
+
+Code is MIT-licensed (see `LICENSE`). The dataset is not covered by that license and is not in
+git.
+
+- **Source:** [Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud),
+  Machine Learning Group of ULB (Université Libre de Bruxelles) and Worldline.
+- **Citation:** Andrea Dal Pozzolo, Olivier Caelen, Reid A. Johnson and Gianluca Bontempi.
+  *Calibrating Probability with Undersampling for Unbalanced Classification.* IEEE Symposium
+  Series on Computational Intelligence, 2015.
+- **What it is:** 284,807 card transactions by European cardholders over two days in September
+  2013. The authors report 492 frauds. `Time` is seconds since the first transaction.
+  `V1`..`V28` are anonymized principal components; the original features were not published.
+  `Amount` is the transaction amount. `Class` is 1 for fraud and 0 otherwise.
+- **License:** Database Contents License (DbCL) v1.0,
+  <https://opendatacommons.org/licenses/dbcl/1-0/>. Kaggle is the distribution used here.
+  This repo does not redistribute the file.
+- **Do not interpret `V1`..`V28`.** A component shifting is a numerical fact, not a story
+  about a merchant, a country, or a cardholder.
+- **No personal data is added.** Tenant ids (`tenant-north`, `tenant-south`, `tenant-east`
+  by default) are labels for a multi-tenant demo. Injected duplicates and drift are optional
+  and off unless you set the flags.
+
+`data/` is git-ignored. So are `.env`, Terraform variable files, and Terraform state.
+
+## AWS budget and tags
+
+Declared in `infra/terraform`, and not created by this pull request:
+
+- One monthly cost budget, `p9-monthly-account-spend`, limit 20 USD.
+- Email when actual spend goes **above 5 USD**, and again when it goes **above 20 USD**.
+  `GREATER_THAN` is the operator AWS Budgets provides, so the alert is "above", not "equal to".
+- Credits are excluded (`include_credit = false`). On a promotional account the invoice can
+  stay at 0 USD while credits are consumed. The provider default includes credits, which would
+  hide that usage. The pricing page says budget email notifications are free; budget actions
+  are not used, because they can change IAM and are billed after the first two action-enabled
+  budgets. That pricing statement is from AWS's pricing page, not from a bill we observed.
+- The budget watches the whole account. A filter on `project=p9` would ignore a resource that
+  forgot the tag, which is the spend the alert is there to catch.
+- Provider `default_tags` set `project=p9`, `environment` (default `dev`), and
+  `managed_by=terraform`.
+
+Region default is `us-east-1`. The Budgets API is in that region; the provider sends the
+budget call there even if the provider region changes later.
+
+There is no NAT gateway, load balancer, always-on instance, Kinesis stream, Firehose, MSK,
+Redshift, or SageMaker endpoint. Lambda, when it exists, stays outside a VPC. DynamoDB, when
+it exists, will be provisioned capacity rather than on-demand, because on-demand is billed
+from credits and provisioned capacity has an always-free allowance. None of those data-plane
+resources are in milestone 1.
+
+### Teardown
+
+After you apply it yourself:
+
+```bash
+cd infra/terraform
+terraform destroy -var-file=terraform.tfvars
+```
+
+Destroy removes the budget. It does not remove anything this configuration did not create.
+Details and the apply steps are in [infra/terraform/README.md](infra/terraform/README.md).
+
+## Design choices
+
+The short version is here. The alternatives are written out in the walkthrough.
+
+- **Terraform, not CDK.** The infrastructure is a budget and a tag map. HCL is the whole
+  artifact. CDK would also work, and would keep one language, but then the thing under review
+  is both the program and the CloudFormation it generates.
+- **Pandas for the CSV.** The profile is a column summary, and later feature code will use
+  the same tables. The standard-library `csv` module would be enough for milestone 1 and would
+  install less.
+- **Event ids are UUID5 of the source row, not random UUIDs.** A retry has to be recognizable.
+  The seed does not change the id.
+- **Drift is a position in the stream, not a coin flip.** `index / n >= drift_after_fraction`
+  shifts V1 and Amount by a constant. The label stays. V1 is the first component, not a feature
+  with a known meaning.
+- **Tests never need Kaggle or AWS.** The fixture is synthetic. Download failures are tested
+  with local zips and a fake HTTP response.
