@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fraud risk decisions</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; max-width: 48rem; }
+    label { display: block; margin-top: 0.75rem; }
+    input { width: 100%; padding: 0.4rem; }
+    pre { background: #f4f4f4; padding: 1rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Flagged transactions</h1>
+  <p>
+    Local page for one decision. It is not hosted on CloudFront. Nothing here is
+    live until you point it at a deployed API. Tenant ids in this project are synthetic.
+  </p>
+  <label>API base URL <input id="api" placeholder="https://example.execute-api.us-east-1.amazonaws.com"></label>
+  <label>Tenant id <input id="tenant" value="tenant-north"></label>
+  <label>API key <input id="key" type="password"></label>
+  <label>Event id <input id="event"></label>
+  <p><button id="load" type="button">Load decision</button></p>
+  <pre id="out">No decision loaded.</pre>
+  <h2>Tenant settings</h2>
+  <p>
+    Settings are stored per tenant: a score threshold and an optional amount that
+    forces review. This page does not write settings. A tenant key can change only
+    that tenant's row.
+  </p>
+  <script>
+    document.getElementById("load").addEventListener("click", async () => {
+      const api = document.getElementById("api").value.replace(/\/$/, "");
+      const tenant = document.getElementById("tenant").value;
+      const key = document.getElementById("key").value;
+      const eventId = document.getElementById("event").value;
+      const out = document.getElementById("out");
+      if (!api || !key || !eventId) {
+        out.textContent = "API URL, API key, and event id are required. No request was sent.";
+        return;
+      }
+      try {
+        const response = await fetch(api + "/decisions/" + encodeURIComponent(eventId), {
+          headers: { "x-api-key": key, "x-tenant-id": tenant }
+        });
+        const body = await response.json();
+        out.textContent = JSON.stringify(body, null, 2);
+      } catch (error) {
+        out.textContent = "Request failed. No decision was loaded.";
+      }
+    });
+  </script>
+</body>
+</html>
