@@ -1,19 +1,17 @@
 # fraud-risk-platform
 
 Card transactions are scored for fraud risk, per tenant, and every decision is stored with the
-reasons behind it. This repository is the start of that system: milestone 1 only. It loads a
-public fraud dataset, checks how rare fraud is and what range each feature takes, and replays
-the rows as a seeded event stream with synthetic tenant ids and stable event ids. An AWS budget
+reasons behind it. Through milestone 2 the repository loads a public fraud dataset, profiles it,
+replays a seeded event stream, and accepts each event once through an ingest API. An AWS budget
 and a `project=p9` tag live in Terraform so later resources cannot be created without a spend
-alert in the same configuration.
+alert in the same configuration. Scoring is not in this milestone.
 
 This is a portfolio project. It is not a production fraud system, and it has no real customers.
 Tenant ids, injected retries, and injected drift are synthetic.
 
-**Nothing in this milestone was deployed to AWS.** The environment used to open this pull
-request had no AWS credentials. `terraform validate` succeeded. `terraform plan` stopped with
-`No valid credential sources found`. No state file was written and `terraform apply` was not
-run.
+**Nothing in milestones 1 or 2 was deployed to AWS.** The environment used for this work had
+no AWS credentials and no Docker. `terraform validate` succeeded. The ingest Lambda image was
+not built, not pushed, and not applied. `terraform apply` was not run.
 
 **The Kaggle file was not downloaded here.** There were no Kaggle credentials. The loader,
 profile, and generator were run on a four-row synthetic fixture. They read
@@ -34,8 +32,9 @@ uv run fraud-risk-download
 uv run fraud-risk-profile
 ```
 
-Commands, including Terraform, are in [docs/USAGE.md](docs/USAGE.md). Every file and the
-trade-offs behind it are in [docs/WALKTHROUGH_M1.md](docs/WALKTHROUGH_M1.md).
+Commands, including Terraform, are in [docs/USAGE.md](docs/USAGE.md). Milestone 1 is explained
+in [docs/WALKTHROUGH_M1.md](docs/WALKTHROUGH_M1.md). Milestone 2 is explained in
+[docs/WALKTHROUGH_M2.md](docs/WALKTHROUGH_M2.md).
 
 ## How milestone 1 fits together
 
@@ -58,18 +57,23 @@ flowchart LR
 3. **The stream is deterministic.** Rows are sorted by `Time`, then by their original row
    number. The event id is a UUID5 of that row number, so a retry reuses it. The tenant is
    `source_row % number of tenants`. The seed chooses which rows are retried and nothing else.
-4. **The only AWS resource declared is a budget.** It alerts when account spend, with
-   promotional credits excluded, goes above 5 USD and above 20 USD. Every taggable resource
-   inherits `project=p9`. The budget was not created in AWS from this environment.
+4. **The budget is still the spend alert.** It fires when account spend, with promotional
+   credits excluded, goes above 5 USD and above 20 USD. Every taggable resource inherits
+   `project=p9`. Nothing in this configuration was created in AWS from this environment.
+5. **Ingest accepts an event once.** `POST /events` checks the tenant's hashed API key,
+   reserves `tenant_id` plus `event_id`, writes one Parquet object, and sends one SQS
+   message. A retry returns `duplicate: true` and does not enqueue again. The HTTP API,
+   tables, bucket, and queues are declared in Terraform and were not deployed.
 
 ## What was checked here
 
 | Check | Result in this environment |
 |---|---|
-| `uv run pytest` | 53 passed |
+| `uv run pytest` | 68 passed |
 | `uv run ruff check .` | passed |
 | `terraform validate` | passed, AWS provider 5.100.0, Terraform 1.10.5 |
-| `terraform plan` / `apply` | not applied; plan failed with no credentials; no state file |
+| `terraform plan` / `apply` | not applied; no credentials; no state file |
+| Lambda image | not built; Docker was not installed |
 | Kaggle download | not run; `fraud-risk-download` exited 2 because no credentials were set |
 | Profile of the real 284,807-row file | not computed; the command above profiles the synthetic fixture |
 
@@ -79,18 +83,17 @@ quote 0.172% as a number this repository measured until you have run the profile
 
 ## Tech stack in this milestone
 
-Python 3.12 · uv · Pydantic v2 · pandas · pytest · ruff · Terraform (AWS provider 5.x)
+Python 3.12 · uv · Pydantic v2 · pandas · pyarrow · boto3 · pytest · ruff · Terraform (AWS provider 5.x)
 
-Later milestones add the services in the roadmap below. They are not in this tree. In
-particular there is no API, no queue, no model, no boto3 client, and no Parquet writer yet.
-boto3 and pyarrow are left out until the code that calls them exists.
+Later milestones add the model, the scorer, and the offline pipeline. Those are not in this
+tree yet. There is no trained model and no scoring function.
 
 ## Milestones
 
 | | Scope | Walkthrough |
 |---|---|---|
 | M1 | Skeleton, dataset download and license, class imbalance and feature ranges, seeded event stream, AWS budget and tags | [M1](docs/WALKTHROUGH_M1.md) |
-| M2 | HTTP API, validation, tenant auth, idempotency, SQS and a dead-letter queue, raw events as partitioned Parquet on S3 | not started |
+| M2 | HTTP API, validation, tenant auth, idempotency, SQS and a dead-letter queue, raw events as partitioned Parquet on S3 | [M2](docs/WALKTHROUGH_M2.md) |
 | M3 | Time-based train/test split, rules baseline, logistic regression and a tree model, precision, recall, PR-AUC, model card | not started |
 | M4 | Online scoring in Lambda, same features as training, decision stored in DynamoDB, read API, latency | not started |
 | M5 | Glue crawler, Athena, Step Functions, EventBridge schedule, partition and Parquet comparison | not started |
@@ -105,7 +108,10 @@ src/fraud_risk/schema.py          TransactionRow, StreamEvent, profile models
 src/fraud_risk/dataset.py         CSV loader, class balance, feature ranges
 src/fraud_risk/download.py        Kaggle download; credentials stay out of git
 src/fraud_risk/generate.py        Seeded time-ordered event stream
-infra/terraform/                  Budget, default tags, nothing else
+src/fraud_risk/auth.py            SHA-256 tenant API keys
+src/fraud_risk/ingest/            Validate, dedupe, Parquet object, SQS message
+lambdas/Dockerfile                Container image for the ingest function
+infra/terraform/                  Budget, tags, and the milestone 2 resources
 tests/fixtures/creditcard_tiny.csv   Four synthetic rows, not a slice of the Kaggle file
 docs/USAGE.md                     Commands
 docs/WALKTHROUGH_M1.md            Every file, alternatives, interview questions

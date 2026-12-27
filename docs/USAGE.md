@@ -1,4 +1,4 @@
-# Usage (milestone 1)
+# Usage (milestones 1 and 2)
 
 Python 3.12 and [uv](https://docs.astral.sh/uv/) are required. Terraform is required only for
 the infrastructure check. No AWS account is required to run the Python commands or
@@ -75,6 +75,24 @@ downloads it again. If you would rather not use the API, download `creditcard.cs
 `data/creditcard.csv`. The profile and the generator only need the file.
 
 A missing token exits 2. A missing CSV exits 1. The message names the path to use.
+
+## Ingestion checks without AWS
+
+The ingest rules are covered by `uv run pytest`. There is no local HTTP server in this
+milestone. A raw key is created with:
+
+```bash
+uv run fraud-risk-hash-key
+```
+
+The command prints the key and its SHA-256 hash. Store the hash. Do not commit the key.
+
+The Lambda image is defined in `lambdas/Dockerfile`. Building it needs Docker, which was not
+available when this milestone was written, so the image was not built:
+
+```bash
+docker build -f lambdas/Dockerfile -t p9-ingest .
+```
 
 ## Terraform
 

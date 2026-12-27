@@ -1,11 +1,12 @@
-# Infrastructure skeleton (milestone 1)
+# Infrastructure (milestones 1 and 2)
 
-Terraform configuration for one AWS Budgets alert and the `project=p9` tag
-that later resources inherit. No other AWS resource is declared.
+Terraform configuration for the AWS budget, the `project=p9` tag, and the
+milestone 2 ingest path: HTTP API, Lambda, SQS with a dead-letter queue,
+two provisioned DynamoDB tables, and a private S3 bucket.
 
 This directory was validated with `terraform init -backend=false` and
-`terraform validate`. It was **not** applied. Nothing in milestone 1 was
-created in AWS.
+`terraform validate`. It was **not** applied. No image was pushed. Nothing
+in these milestones was created in AWS.
 
 ## Why Terraform
 
