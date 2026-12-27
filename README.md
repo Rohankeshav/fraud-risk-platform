@@ -1,17 +1,20 @@
 # fraud-risk-platform
 
 Card transactions are scored for fraud risk, per tenant, and every decision is stored with the
-reasons behind it. Through milestone 2 the repository loads a public fraud dataset, profiles it,
-replays a seeded event stream, and accepts each event once through an ingest API. An AWS budget
-and a `project=p9` tag live in Terraform so later resources cannot be created without a spend
-alert in the same configuration. Scoring is not in this milestone.
+reasons behind it. Events arrive through an ingest API, a queue hands them to a scorer, and the
+owning tenant can read the decision. Offline jobs catalog the raw events, rebuild features, and
+retrain. Each tenant has its own threshold and amount rule.
+
+The code for that path is in this repository. It has not been deployed to AWS, and the ULB
+dataset has not been downloaded in the environment that wrote it. Measured results are listed
+as not measured in [docs/RESULTS.md](docs/RESULTS.md).
 
 This is a portfolio project. It is not a production fraud system, and it has no real customers.
 Tenant ids, injected retries, and injected drift are synthetic.
 
-**Nothing in milestones 1 or 2 was deployed to AWS.** The environment used for this work had
-no AWS credentials and no Docker. `terraform validate` succeeded. The ingest Lambda image was
-not built, not pushed, and not applied. `terraform apply` was not run.
+**Nothing in this repository was deployed to AWS.** The environment used for this work had
+no AWS credentials and no Docker. `terraform validate` succeeded. The Lambda image was not
+built or pushed, and `terraform apply` was not run.
 
 **The Kaggle file was not downloaded here.** There were no Kaggle credentials. The loader,
 profile, and generator were run on a four-row synthetic fixture. They read
@@ -32,25 +35,30 @@ uv run fraud-risk-download
 uv run fraud-risk-profile
 ```
 
-Commands, including Terraform, are in [docs/USAGE.md](docs/USAGE.md). Milestone 1 is explained
-in [docs/WALKTHROUGH_M1.md](docs/WALKTHROUGH_M1.md). Milestone 2 is explained in
-[docs/WALKTHROUGH_M2.md](docs/WALKTHROUGH_M2.md).
+Commands are in [docs/USAGE.md](docs/USAGE.md). Each milestone has a walkthrough in `docs/`.
+Resume bullets that avoid unmeasured numbers are in [docs/INTERVIEW_PREP.md](docs/INTERVIEW_PREP.md).
+Open `dashboard/index.html` locally to look up one decision after an API exists.
 
-## How milestone 1 fits together
+## Architecture
 
 ```mermaid
 flowchart LR
-    K["Kaggle creditcard.csv<br/>git-ignored"] --> D["data/creditcard.csv"]
-    D --> P["profile<br/>class balance and feature ranges"]
-    D --> G["generator<br/>time order"]
-    G --> E["NDJSON events<br/>tenant_id + event_id"]
-    T["Terraform"] --> B["monthly budget<br/>alerts above 5 USD and 20 USD<br/>tag project=p9"]
+    G["seeded event stream"] --> API["HTTP API POST /events"]
+    API --> I["ingest Lambda"]
+    I --> S3["S3 raw Parquet"]
+    I --> Q["SQS and dead-letter queue"]
+    Q --> SC["scoring Lambda"]
+    SC --> DDB["DynamoDB decisions"]
+    R["GET /decisions/id"] --> DDB
+    S3 --> GLUE["Glue crawler"]
+    GLUE --> ATH["Athena"]
+    ATH --> SFN["Step Functions daily run"]
+    SFN --> TR["retrain"]
 ```
 
 1. **One schema for a row and for an event.** `TransactionRow` is a dataset row.
    `StreamEvent` is that row plus a tenant, an event id, and flags for a retry or a feature
-   shift. `class_label` is the historical label. It is not a model feature. Scoring does not
-   exist yet.
+   shift. `class_label` is the historical label. It is not a model feature.
 2. **The profile describes the file; the stream refuses a broken row.** Missing amounts show
    up in the profile. The generator will not drop them quietly, because a later metric would
    then depend on an invisible filter.
@@ -69,7 +77,7 @@ flowchart LR
 
 | Check | Result in this environment |
 |---|---|
-| `uv run pytest` | 68 passed |
+| `uv run pytest` | 89 passed |
 | `uv run ruff check .` | passed |
 | `terraform validate` | passed, AWS provider 5.100.0, Terraform 1.10.5 |
 | `terraform plan` / `apply` | not applied; no credentials; no state file |
@@ -81,12 +89,10 @@ The dataset authors report 284,807 transactions and 492 frauds (0.172%). That fi
 `fraud-risk-profile` recomputes it from `data/creditcard.csv` when you have the file. Do not
 quote 0.172% as a number this repository measured until you have run the profile.
 
-## Tech stack in this milestone
+## Tech stack
 
-Python 3.12 · uv · Pydantic v2 · pandas · pyarrow · boto3 · pytest · ruff · Terraform (AWS provider 5.x)
-
-Later milestones add the model, the scorer, and the offline pipeline. Those are not in this
-tree yet. There is no trained model and no scoring function.
+Python 3.12 · uv · Pydantic v2 · pandas · pyarrow · boto3 · scikit-learn · pytest · ruff ·
+Terraform · GitHub Actions
 
 ## Milestones
 
@@ -99,7 +105,7 @@ tree yet. There is no trained model and no scoring function.
 | M5 | Glue crawler, Athena, Step Functions, EventBridge schedule, partition and Parquet comparison | [M5](docs/WALKTHROUGH_M5.md) |
 | M6 | Per-tenant rules, drift check, CloudWatch, X-Ray, SNS. Bedrock explanations only if added, and only for flagged events | [M6](docs/WALKTHROUGH_M6.md) |
 | M7 | GitHub Actions lint, tests, and OIDC deploy; load test; measured cost | [M7](docs/WALKTHROUGH_M7.md) |
-| M8 | Dashboard, architecture diagram, results table of measured numbers, teardown notes, interview prep | not started |
+| M8 | Dashboard, architecture diagram, results table of measured numbers, teardown notes, interview prep | [M8](docs/WALKTHROUGH_M8.md) |
 
 ## Layout
 
@@ -163,10 +169,8 @@ Region default is `us-east-1`. The Budgets API is in that region; the provider s
 budget call there even if the provider region changes later.
 
 There is no NAT gateway, load balancer, always-on instance, Kinesis stream, Firehose, MSK,
-Redshift, or SageMaker endpoint. Lambda, when it exists, stays outside a VPC. DynamoDB, when
-it exists, will be provisioned capacity rather than on-demand, because on-demand is billed
-from credits and provisioned capacity has an always-free allowance. None of those data-plane
-resources are in milestone 1.
+Redshift, or SageMaker endpoint. The Lambda functions stay outside a VPC. DynamoDB tables
+use provisioned capacity so they can stay inside the always-free allowance.
 
 ### Teardown
 
@@ -177,7 +181,9 @@ cd infra/terraform
 terraform destroy -var-file=terraform.tfvars
 ```
 
-Destroy removes the budget. It does not remove anything this configuration did not create.
+Destroy removes the resources this configuration created, including the budget. It does not
+remove anything created outside Terraform. Empty the events bucket first if destroy reports
+that the bucket is not empty.
 Details and the apply steps are in [infra/terraform/README.md](infra/terraform/README.md).
 
 ## Design choices
