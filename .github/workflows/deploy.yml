@@ -1,0 +1,26 @@
+name: deploy
+
+# Manual only. This workflow has not been run. It assumes an AWS role through
+# GitHub OIDC and does not use stored AWS access keys.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+      - name: Apply
+        working-directory: infra/terraform
+        run: |
+          terraform init -backend=false
+          terraform apply -auto-approve -var="budget_notification_email=${{ vars.BUDGET_NOTIFICATION_EMAIL }}" -var="lambda_image_uri=${{ vars.LAMBDA_IMAGE_URI }}"

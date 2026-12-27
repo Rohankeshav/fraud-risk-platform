@@ -20,6 +20,7 @@ fraud-risk-profile = "fraud_risk.dataset:main"
 fraud-risk-generate = "fraud_risk.generate:main"
 fraud-risk-hash-key = "fraud_risk.keys:main"
 fraud-risk-train = "fraud_risk.model.train:main"
+fraud-risk-loadtest = "fraud_risk.loadtest:main"
 
 [dependency-groups]
 dev = [

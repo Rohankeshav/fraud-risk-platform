@@ -98,7 +98,7 @@ tree yet. There is no trained model and no scoring function.
 | M4 | Online scoring in Lambda, same features as training, decision stored in DynamoDB, read API, latency | [M4](docs/WALKTHROUGH_M4.md) |
 | M5 | Glue crawler, Athena, Step Functions, EventBridge schedule, partition and Parquet comparison | [M5](docs/WALKTHROUGH_M5.md) |
 | M6 | Per-tenant rules, drift check, CloudWatch, X-Ray, SNS. Bedrock explanations only if added, and only for flagged events | [M6](docs/WALKTHROUGH_M6.md) |
-| M7 | GitHub Actions lint, tests, and OIDC deploy; load test; measured cost | not started |
+| M7 | GitHub Actions lint, tests, and OIDC deploy; load test; measured cost | [M7](docs/WALKTHROUGH_M7.md) |
 | M8 | Dashboard, architecture diagram, results table of measured numbers, teardown notes, interview prep | not started |
 
 ## Layout
