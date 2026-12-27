@@ -102,6 +102,14 @@ resource "aws_iam_role_policy" "score" {
         ]
         Resource = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:*"
       },
+      {
+        Effect = "Allow"
+        Action = [
+          "xray:PutTraceSegments",
+          "xray:PutTelemetryRecords",
+        ]
+        Resource = "*"
+      },
     ]
   })
 }
@@ -113,6 +121,10 @@ resource "aws_lambda_function" "score" {
   image_uri     = var.lambda_image_uri
   timeout       = 30
   memory_size   = 1024
+
+  tracing_config {
+    mode = "Active"
+  }
 
   image_config {
     command = ["fraud_risk.scoring.handler.score_handler"]
