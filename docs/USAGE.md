@@ -104,6 +104,15 @@ the environment that added this command.
 uv run fraud-risk-train
 ```
 
+## Scoring locally
+
+Scoring in AWS needs the deployed queue, the model object, and the decisions table. None of
+that was deployed. The unit tests train a synthetic model and score events in process:
+
+```bash
+uv run pytest tests/test_scoring.py
+```
+
 ## Terraform
 
 From `infra/terraform`:

@@ -95,7 +95,7 @@ tree yet. There is no trained model and no scoring function.
 | M1 | Skeleton, dataset download and license, class imbalance and feature ranges, seeded event stream, AWS budget and tags | [M1](docs/WALKTHROUGH_M1.md) |
 | M2 | HTTP API, validation, tenant auth, idempotency, SQS and a dead-letter queue, raw events as partitioned Parquet on S3 | [M2](docs/WALKTHROUGH_M2.md) |
 | M3 | Time-based train/test split, rules baseline, logistic regression and a tree model, precision, recall, PR-AUC, model card | [M3](docs/WALKTHROUGH_M3.md) |
-| M4 | Online scoring in Lambda, same features as training, decision stored in DynamoDB, read API, latency | not started |
+| M4 | Online scoring in Lambda, same features as training, decision stored in DynamoDB, read API, latency | [M4](docs/WALKTHROUGH_M4.md) |
 | M5 | Glue crawler, Athena, Step Functions, EventBridge schedule, partition and Parquet comparison | not started |
 | M6 | Per-tenant rules, drift check, CloudWatch, X-Ray, SNS. Bedrock explanations only if added, and only for flagged events | not started |
 | M7 | GitHub Actions lint, tests, and OIDC deploy; load test; measured cost | not started |
