@@ -101,7 +101,7 @@ def describe_http_error(status: int) -> str:
     signed URL, and the status code is enough to tell a bad token from an
     outage.
     """
-    manual = f"You can place {CSV_NAME} at {DEFAULT_DATASET_PATH} instead."
+    manual = f"You can place {CSV_NAME} at {DEFAULT_DATASET_PATH.as_posix()} instead."
     if status in (401, 403):
         return (
             f"Kaggle rejected the download (HTTP {status}). "
@@ -143,7 +143,8 @@ def extract_creditcard_csv(zip_path: Path, dest: Path) -> None:
     except zipfile.BadZipFile as exc:
         raise ValueError(
             "Kaggle did not return a zip containing creditcard.csv. "
-            f"The download was discarded. Place the CSV at {DEFAULT_DATASET_PATH} manually."
+            "The download was discarded. "
+            f"Place the CSV at {DEFAULT_DATASET_PATH.as_posix()} manually."
         ) from exc
     with archive:
         chosen: zipfile.ZipInfo | None = None
@@ -198,7 +199,7 @@ def download_creditcard(
         except urllib.error.URLError as exc:
             raise DatasetDownloadError(
                 "Could not reach Kaggle. "
-                f"Place {CSV_NAME} at {DEFAULT_DATASET_PATH}. "
+                f"Place {CSV_NAME} at {DEFAULT_DATASET_PATH.as_posix()}. "
                 f"Network error: {exc.reason}"
             ) from exc
         extract_creditcard_csv(zip_path, dest)
@@ -218,7 +219,7 @@ def main(argv: list[str] | None = None) -> None:
         "--dest",
         type=Path,
         default=DEFAULT_DATASET_PATH,
-        help=f"Where to write the CSV (default: {DEFAULT_DATASET_PATH})",
+        help=f"Where to write the CSV (default: {DEFAULT_DATASET_PATH.as_posix()})",
     )
     parser.add_argument(
         "--force",
@@ -266,7 +267,8 @@ def _missing_credentials_message() -> str:
         "KAGGLE_USERNAME and KAGGLE_KEY, or place kaggle.json in ~/.kaggle/. "
         f"Alternatively, download {CSV_NAME} from "
         "https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud "
-        f"and save it at {DEFAULT_DATASET_PATH}. Do not commit the file or the credentials."
+        f"and save it at {DEFAULT_DATASET_PATH.as_posix()}. "
+        "Do not commit the file or the credentials."
     )
 
 

@@ -40,7 +40,7 @@ def missing_dataset_message(path: Path) -> str:
         "(needs KAGGLE_API_TOKEN, or KAGGLE_USERNAME and KAGGLE_KEY), "
         "or download creditcard.csv from "
         "https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud "
-        f"and place it at {DEFAULT_DATASET_PATH}.\n"
+        f"and place it at {DEFAULT_DATASET_PATH.as_posix()}.\n"
         "The file is git-ignored. Do not commit it."
     )
 
@@ -230,7 +230,7 @@ def main(argv: list[str] | None = None) -> None:
         "--data",
         type=Path,
         default=DEFAULT_DATASET_PATH,
-        help=f"Path to creditcard.csv (default: {DEFAULT_DATASET_PATH})",
+        help=f"Path to creditcard.csv (default: {DEFAULT_DATASET_PATH.as_posix()})",
     )
     parser.add_argument(
         "--json",
